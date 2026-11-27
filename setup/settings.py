@@ -124,7 +124,7 @@ USE_TZ = True
 STATIC_URL = '/static/'
 
 STATICFILES_DIRS = [
-    BASE_DIR / 'static'
+    os.path.join(BASE_DIR, 'static')
 ]
 
 
@@ -139,3 +139,4 @@ MAILERS = {
 LOGIN_URL = 'login'              # Redireciona quem tentar acessar páginas protegidas
 LOGIN_REDIRECT_URL = 'resumo'    # Redireciona após o login bem-sucedido
 LOGOUT_REDIRECT_URL = 'login'   # Redireciona após o logout
+

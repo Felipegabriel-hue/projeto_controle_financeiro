@@ -2,7 +2,13 @@ from django.shortcuts import render, redirect
 from django.contrib.auth import authenticate, login as auth_login, logout as auth_logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+import json
 
+from django.core.exceptions import ValidationError
+from django.http import JsonResponse
+from django.views.decorators.http import require_http_methods
+
+from .models import Categoria, Gasto
 # Tela de Login
 def login(request):
     if request.method == "POST":
@@ -88,3 +94,320 @@ def categorias(request):
 @login_required
 def relatorios(request):
     return render(request, "setorfinanceiro/relatorios.html")
+
+@login_required
+def receitas(request):
+    return render(request, "setorfinanceiro/receitas.html")
+
+def ler_json(request):
+    try:
+        dados = json.loads(request.body)
+    except (ValueError, UnicodeDecodeError):
+        raise ValueError("Envie os dados em formato JSON válido.")
+
+    if not isinstance(dados, dict):
+        raise ValueError("Os dados precisam ser um objeto JSON.")
+
+    return dados
+
+
+def categoria_json(categoria):
+    return {
+        "id": categoria.id,
+        "nome": categoria.nome,
+        "limite": (
+            str(categoria.limite)
+            if categoria.limite is not None
+            else None
+        ),
+    }
+
+def gasto_json(gasto):
+    return {
+        "id": gasto.id,
+        "tipo": gasto.tipo,
+        "valor": str(gasto.valor),
+        "data": gasto.data.isoformat(),
+        "categoria": gasto.categoria_id,
+        "descricao": gasto.descricao,
+    }
+
+
+
+# ---------- Categorias ----------
+
+@require_http_methods(["GET", "POST"])
+def api_categorias(request):
+    if not request.user.is_authenticated:
+        return JsonResponse(
+            {"erro": "Faça login para continuar."},
+            status=401,
+        )
+
+    if request.method == "GET":
+        categorias = Categoria.objects.filter(
+            usuario=request.user
+        )
+
+        return JsonResponse(
+            [categoria_json(c) for c in categorias],
+            safe=False,
+        )
+
+    try:
+        dados = ler_json(request)
+
+        nome = dados.get("nome")
+        if not isinstance(nome, str) or not nome.strip():
+            raise ValueError("Informe o nome da categoria.")
+
+        limite = dados.get("limite")
+        if limite == "":
+            limite = None
+
+        categoria = Categoria(
+            usuario=request.user,
+            nome=nome.strip(),
+            limite=limite,
+        )
+
+        categoria.full_clean()
+        categoria.save()
+
+    except ValidationError as erro:
+        return JsonResponse(
+            {"erro": " ".join(erro.messages)},
+            status=400,
+        )
+    except ValueError as erro:
+        return JsonResponse(
+            {"erro": str(erro)},
+            status=400,
+        )
+
+    return JsonResponse(categoria_json(categoria), status=201)
+
+
+@require_http_methods(["DELETE"])
+def api_categoria_detalhe(request, pk):
+    if not request.user.is_authenticated:
+        return JsonResponse(
+            {"erro": "Faça login para continuar."},
+            status=401,
+        )
+
+    categoria = Categoria.objects.filter(
+        pk=pk,
+        usuario=request.user,
+    ).first()
+
+    if categoria is None:
+        return JsonResponse(
+            {"erro": "Categoria não encontrada."},
+            status=404,
+        )
+
+    categoria.delete()
+
+    return JsonResponse(
+        {"mensagem": "Categoria excluída."}
+    )
+
+
+# ---------- Gastos ----------
+
+@require_http_methods(["GET", "POST"])
+def api_gastos(request):
+    if not request.user.is_authenticated:
+        return JsonResponse(
+            {"erro": "Faça login para continuar."},
+            status=401,
+        )
+
+    if request.method == "GET":
+        gastos = Gasto.objects.filter(
+            usuario=request.user,
+            tipo="despesa",
+        )
+
+        return JsonResponse(
+            [gasto_json(g) for g in gastos],
+            safe=False,
+        )
+
+    try:
+        dados = ler_json(request)
+
+        descricao = dados.get("descricao")
+        if not isinstance(descricao, str) or not descricao.strip():
+            raise ValueError("Informe a descrição.")
+
+        categoria_id = dados.get("categoria")
+
+        if (
+            isinstance(categoria_id, bool)
+            or not isinstance(categoria_id, (int, str))
+            or not str(categoria_id).isdigit()
+        ):
+            raise ValueError("Escolha uma categoria válida.")
+
+        categoria = Categoria.objects.filter(
+            pk=int(categoria_id),
+            usuario=request.user,
+        ).first()
+
+        if categoria is None:
+            raise ValueError("Categoria inválida para este usuário.")
+
+        gasto = Gasto(
+            usuario=request.user,
+            categoria=categoria,
+            tipo="despesa",
+            valor=dados.get("valor"),
+            data=dados.get("data"),
+            descricao=descricao.strip(),
+        )
+
+        gasto.full_clean()
+        gasto.save()
+
+    except ValidationError as erro:
+        return JsonResponse(
+            {"erro": " ".join(erro.messages)},
+            status=400,
+        )
+    except ValueError as erro:
+        return JsonResponse(
+            {"erro": str(erro)},
+            status=400,
+        )
+
+    return JsonResponse(gasto_json(gasto), status=201)
+
+
+@require_http_methods(["DELETE"])
+def api_gasto_detalhe(request, pk):
+    if not request.user.is_authenticated:
+        return JsonResponse(
+            {"erro": "Faça login para continuar."},
+            status=401,
+        )
+
+    gasto = Gasto.objects.filter(
+        pk=pk,
+        usuario=request.user,
+        tipo="despesa"
+    ).first()
+
+    if gasto is None:
+        return JsonResponse(
+            {"erro": "Gasto não encontrado."},
+            status=404,
+        )
+
+    gasto.delete()
+
+    return JsonResponse(
+        {"mensagem": "Gasto excluído."}
+    )
+# ---------- Receitas ----------
+
+@require_http_methods(["GET", "POST"])
+def api_receitas(request):
+    if not request.user.is_authenticated:
+        return JsonResponse(
+            {"erro": "Faça login para continuar."},
+            status=401,
+        )
+
+    if request.method == "GET":
+        receitas = Gasto.objects.filter(
+            usuario=request.user,
+            tipo="receita",
+        )
+
+        return JsonResponse(
+            [gasto_json(receita) for receita in receitas],
+            safe=False,
+        )
+
+    try:
+        dados = ler_json(request)
+
+        descricao = dados.get("descricao")
+
+        if not isinstance(descricao, str) or not descricao.strip():
+            raise ValueError("Informe a descrição da receita.")
+
+        categoria_id = dados.get("categoria")
+
+        if (
+            isinstance(categoria_id, bool)
+            or not isinstance(categoria_id, (int, str))
+            or not str(categoria_id).isdigit()
+        ):
+            raise ValueError("Escolha uma categoria válida.")
+
+        categoria = Categoria.objects.filter(
+            pk=int(categoria_id),
+            usuario=request.user,
+        ).first()
+
+        if categoria is None:
+            raise ValueError("Categoria inválida para este usuário.")
+
+        receita = Gasto(
+            usuario=request.user,
+            tipo="receita",
+            categoria=categoria,
+            valor=dados.get("valor"),
+            data=dados.get("data"),
+            descricao=descricao.strip(),
+        )
+
+        receita.full_clean()
+        receita.save()
+
+    except ValidationError as erro:
+        return JsonResponse(
+            {"erro": " ".join(erro.messages)},
+            status=400,
+        )
+
+    except ValueError as erro:
+        return JsonResponse(
+            {"erro": str(erro)},
+            status=400,
+        )
+
+    return JsonResponse(
+        gasto_json(receita),
+        status=201,
+    )
+
+
+@require_http_methods(["DELETE"])
+def api_receita_detalhe(request, pk):
+    if not request.user.is_authenticated:
+        return JsonResponse(
+            {"erro": "Faça login para continuar."},
+            status=401,
+        )
+
+    receita = Gasto.objects.filter(
+        pk=pk,
+        usuario=request.user,
+        tipo="receita",
+    ).first()
+
+    if receita is None:
+        return JsonResponse(
+            {"erro": "Receita não encontrada."},
+            status=404,
+        )
+
+    receita.delete()
+
+    return JsonResponse(
+        {"mensagem": "Receita excluída."}
+    )
