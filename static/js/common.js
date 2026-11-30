@@ -12,6 +12,7 @@
     urls: {
       categorias: '/api/categorias/',
       gastos: '/api/gastos/',
+      receitas: '/api/receitas/',
     },
     loginUrl: '/', // rota "login" do projeto
     // Enquanto a API não existe, leituras (GET) que dão 404 viram lista vazia

@@ -115,6 +115,8 @@ def categoria_json(categoria):
     return {
         "id": categoria.id,
         "nome": categoria.nome,
+        "tipo": categoria.tipo,
+        
         "limite": (
             str(categoria.limite)
             if categoria.limite is not None
@@ -148,6 +150,9 @@ def api_categorias(request):
         categorias = Categoria.objects.filter(
             usuario=request.user
         )
+        tipo = request.GET.get("tipo")
+        if tipo in ["despesa", "receita"]:
+            categorias = categorias.filter(tipo=tipo)
 
         return JsonResponse(
             [categoria_json(c) for c in categorias],
@@ -160,6 +165,9 @@ def api_categorias(request):
         nome = dados.get("nome")
         if not isinstance(nome, str) or not nome.strip():
             raise ValueError("Informe o nome da categoria.")
+        tipo = dados.get("tipo")
+        if tipo not in ("receita", "despesa"):
+            raise ValueError("Informe o tipo da categoria.")
 
         limite = dados.get("limite")
         if limite == "":
@@ -169,6 +177,7 @@ def api_categorias(request):
             usuario=request.user,
             nome=nome.strip(),
             limite=limite,
+            tipo=dados.get("tipo")
         )
 
         categoria.full_clean()
@@ -203,7 +212,7 @@ def api_categoria_detalhe(request, pk):
 
     if categoria is None:
         return JsonResponse(
-            {"erro": "Categoria não encontrada."},
+            {"erro": "Categoria não ncontrada."},
             status=404,
         )
 
@@ -258,7 +267,9 @@ def api_gastos(request):
 
         if categoria is None:
             raise ValueError("Categoria inválida para este usuário.")
-
+        if categoria.tipo != "despesa":
+            raise ValueError("A categoria selecionada não é uma despesa.")
+       
         gasto = Gasto(
             usuario=request.user,
             categoria=categoria,
@@ -355,6 +366,8 @@ def api_receitas(request):
 
         if categoria is None:
             raise ValueError("Categoria inválida para este usuário.")
+        if categoria.tipo != "receita":
+            raise ValueError("A categoria selecionada não é uma receita.")
 
         receita = Gasto(
             usuario=request.user,
