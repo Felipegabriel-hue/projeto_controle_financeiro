@@ -47,5 +47,5 @@ urlpatterns = [
         views.api_receita_detalhe,
         name="api_receita_detalhe",
     ),
-
+path('sair/', views.sair, name='logout'),
 ]

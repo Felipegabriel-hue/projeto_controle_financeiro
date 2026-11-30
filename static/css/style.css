@@ -372,4 +372,29 @@
   .bar-chart .col span { font-size: 12px; color: var(--muted); }
   /* Botão Sair da barra lateral */
 /* Estilo exclusivo do link Sair */
+/* Botão Sair da barra lateral */
+/* Botão Sair da barra lateral */
+* Botão Sair */
+.sidebar .user-box a.btn-danger {
+    display: flex;
+    width: 100%;
+    margin-top: 15px;
+    justify-content: center;
+    align-items: center;
 
+    background: #e60000 !important;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+
+    border: 1px solid #e60000 !important;
+    padding: 10px;
+    border-radius: 8px;
+    text-decoration: none !important;
+}
+
+/* Hover */
+.sidebar .user-box a.btn-danger:hover {
+    background: #b30000 !important;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+}
