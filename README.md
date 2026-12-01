@@ -101,7 +101,7 @@ Windows — PowerShell:
 Windows — Prompt de Comando:
 
 ```bat
-.venv\Scripts\activate.
+.venv\Scripts\activate
 ```
 
 Linux/macOS:
